@@ -10,8 +10,6 @@ on:
         type: number
         default: 1
         required: true
-  push:
-    branches: [manual-load-test] # TEMPORARY: to test before the merge
 
 permissions:
   contents: read
@@ -21,7 +19,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      VUS: ${{ inputs.users || 100 }}
+      VUS: ${{ inputs.users }}
       BASE_URL: http://localhost:8080
       # sample account built into the JPetStore copy
       PETSTORE_USER: j2ee
