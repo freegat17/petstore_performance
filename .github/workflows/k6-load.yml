@@ -1,0 +1,90 @@
+name: k6 load test
+
+# Manual run only. The load goes to a throwaway JPetStore copy started inside
+# this job, never to petstore.octoperf.com.
+on:
+  workflow_dispatch:
+    inputs:
+      users:
+        description: 'Virtual users (1-100)'
+        type: number
+        default: 1
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  load:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      VUS: ${{ inputs.users }}
+      BASE_URL: http://localhost:8080
+      # sample account built into the JPetStore copy
+      PETSTORE_USER: j2ee
+      PETSTORE_PASSWORD: j2ee
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check the number of users
+        run: |
+          if ! [[ "$VUS" =~ ^([1-9][0-9]?|100)$ ]]; then
+            echo "::error::Users must be a whole number from 1 to 100, got: $VUS"
+            exit 1
+          fi
+
+      - uses: actions/checkout@v7
+
+      - name: Get the JPetStore source
+        uses: actions/checkout@v7
+        with:
+          repository: mybatis/jpetstore-6
+          ref: 09d46b522219b7a6f8c01d1f22951a58b5136597
+          path: jpetstore
+          persist-credentials: false
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: jpetstore/pom.xml
+
+      - name: Build JPetStore
+        working-directory: jpetstore
+        run: ./mvnw -B -q clean package -DskipTests
+
+      # Deployed as ROOT so the paths are the same as on the demo site
+      - name: Start JPetStore
+        run: |
+          docker run -d --name petstore -p 8080:8080 \
+            -v "$PWD/jpetstore/target/jpetstore.war:/usr/local/tomcat/webapps/ROOT.war:ro" \
+            tomcat:9.0-jdk21-temurin
+          for i in $(seq 60); do
+            curl -fs "$BASE_URL/account" > /dev/null && exit 0
+            sleep 2
+          done
+          echo "::error::JPetStore did not start"
+          docker logs petstore
+          exit 1
+
+      - uses: grafana/setup-k6-action@v1
+        with:
+          k6-version: '2.4.0'
+
+      - name: Browse flow
+        run: |
+          k6 run browse-flow.js 2>&1 | tee browse.log
+          ! grep -q 'level=error' browse.log
+
+      - name: Purchase flow
+        if: ${{ !cancelled() }}
+        run: |
+          k6 run purchase-flow.js 2>&1 | tee purchase.log
+          ! grep -q 'level=error' purchase.log
+
+      - name: JPetStore log
+        if: failure()
+        run: docker logs --tail 200 petstore
