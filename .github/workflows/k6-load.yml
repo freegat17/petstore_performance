@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       users:
-        description: 'Virtual users (1-100)'
+        description: 'Virtual users (1-1000)'
         type: number
         default: 1
         required: true
@@ -54,8 +54,8 @@ jobs:
     steps:
       - name: Check the inputs
         run: |
-          if ! [[ "$VUS" =~ ^([1-9][0-9]?|100)$ ]]; then
-            echo "::error::Users must be a whole number from 1 to 100, got: $VUS"
+          if ! [[ "$VUS" =~ ^([1-9][0-9]{0,2}|1000)$ ]]; then
+            echo "::error::Users must be a whole number from 1 to 1000, got: $VUS"
             exit 1
           fi
           for time in "$RAMP_UP" "$BROWSE_HOLD" "$PURCHASE_HOLD" "$RAMP_DOWN"; do
