@@ -21,6 +21,16 @@ Both scripts run against a throwaway copy of [mybatis/jpetstore-6](https://githu
 started inside the job, so the public demo gets no load. The results describe that copy
 on a GitHub runner, not the demo site.
 
+The same form sets the stage times (`30s`, `2m` and so on). They are ignored with 1 user.
+The job stops after 30 minutes, so keep the total below that.
+
+| Field | Default | Script variable |
+|---|---|---|
+| ramp-up | 30s | `RAMP_UP` |
+| browse: full load | 2m | `HOLD` |
+| purchase: full load | 1m | `HOLD` |
+| ramp-down | 10s | `RAMP_DOWN` |
+
 ## Thresholds
 
 - failed requests < 1%
