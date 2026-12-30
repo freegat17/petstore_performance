@@ -1,0 +1,44 @@
+name: k6 smoke tests
+
+# Runs on every push to any branch. A merge into main is a push to main too.
+on: push
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      PETSTORE_USER: ${{ secrets.PETSTORE_USER }}
+      PETSTORE_PASSWORD: ${{ secrets.PETSTORE_PASSWORD }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: grafana/setup-k6-action@v1
+        with:
+          k6-version: '2.4.0'
+
+      # k6 exits with 0 when a script stops early, so check the secrets here
+      - name: Check secrets
+        run: |
+          if [ -z "$PETSTORE_USER" ] || [ -z "$PETSTORE_PASSWORD" ]; then
+            echo "::error::Set the PETSTORE_USER and PETSTORE_PASSWORD repository secrets"
+            exit 1
+          fi
+
+      # VUS is not set: 1 user, 1 iteration. Script errors fail the step too.
+      - name: Browse flow
+        run: |
+          k6 run browse-flow.js 2>&1 | tee browse.log
+          ! grep -q 'level=error' browse.log
+
+      - name: Purchase flow
+        if: ${{ !cancelled() }}
+        run: |
+          k6 run purchase-flow.js 2>&1 | tee purchase.log
+          ! grep -q 'level=error' purchase.log
