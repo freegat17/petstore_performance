@@ -10,6 +10,26 @@ on:
         type: number
         default: 1
         required: true
+      ramp_up:
+        description: 'Ramp-up time, e.g. 30s (times are ignored with 1 user)'
+        type: string
+        default: '30s'
+        required: true
+      browse_hold:
+        description: 'Browse flow: time at full load, e.g. 2m'
+        type: string
+        default: '2m'
+        required: true
+      purchase_hold:
+        description: 'Purchase flow: time at full load, e.g. 1m'
+        type: string
+        default: '1m'
+        required: true
+      ramp_down:
+        description: 'Ramp-down time, e.g. 10s'
+        type: string
+        default: '10s'
+        required: true
 
 permissions:
   contents: read
@@ -17,9 +37,13 @@ permissions:
 jobs:
   load:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     env:
       VUS: ${{ inputs.users }}
+      RAMP_UP: ${{ inputs.ramp_up }}
+      BROWSE_HOLD: ${{ inputs.browse_hold }}
+      PURCHASE_HOLD: ${{ inputs.purchase_hold }}
+      RAMP_DOWN: ${{ inputs.ramp_down }}
       BASE_URL: http://localhost:8080
       # sample account built into the JPetStore copy
       PETSTORE_USER: j2ee
@@ -28,12 +52,18 @@ jobs:
       run:
         shell: bash
     steps:
-      - name: Check the number of users
+      - name: Check the inputs
         run: |
           if ! [[ "$VUS" =~ ^([1-9][0-9]?|100)$ ]]; then
             echo "::error::Users must be a whole number from 1 to 100, got: $VUS"
             exit 1
           fi
+          for time in "$RAMP_UP" "$BROWSE_HOLD" "$PURCHASE_HOLD" "$RAMP_DOWN"; do
+            if ! [[ "$time" =~ ^[0-9]{1,3}[sm]$ ]]; then
+              echo "::error::Times must look like 30s or 2m, got: $time"
+              exit 1
+            fi
+          done
 
       - uses: actions/checkout@v7
 
@@ -75,12 +105,16 @@ jobs:
           k6-version: '2.4.0'
 
       - name: Browse flow
+        env:
+          HOLD: ${{ inputs.browse_hold }}
         run: |
           k6 run browse-flow.js 2>&1 | tee browse.log
           ! grep -q 'level=error' browse.log
 
       - name: Purchase flow
         if: ${{ !cancelled() }}
+        env:
+          HOLD: ${{ inputs.purchase_hold }}
         run: |
           k6 run purchase-flow.js 2>&1 | tee purchase.log
           ! grep -q 'level=error' purchase.log

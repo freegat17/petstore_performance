@@ -20,9 +20,9 @@ export const options = VUS === 1
   ? { vus: 1, iterations: 1, thresholds }
   : {
       stages: [
-        { duration: '30s', target: VUS },
-        { duration: '2m', target: VUS },
-        { duration: '10s', target: 0 },
+        { duration: __ENV.RAMP_UP || '30s', target: VUS },
+        { duration: __ENV.HOLD || '2m', target: VUS },
+        { duration: __ENV.RAMP_DOWN || '10s', target: 0 },
       ],
       thresholds,
     };
