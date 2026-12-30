@@ -16,7 +16,7 @@ On the public demo the load is capped at 5 users. Every purchase iteration creat
 
 ## Load test from GitHub
 
-**Actions** -> **k6 load test** -> **Run workflow**, then enter the number of users (1-100, default 1).
+**Actions** -> **k6 load test** -> **Run workflow**, then enter the number of users (1-1000, default 1).
 Both scripts run against a throwaway copy of [mybatis/jpetstore-6](https://github.com/mybatis/jpetstore-6)
 started inside the job, so the public demo gets no load. The results describe that copy
 on a GitHub runner, not the demo site.
